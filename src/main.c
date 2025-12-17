@@ -10,6 +10,11 @@ typedef struct {
 	size_t len;
 	char * ptr;
 } str;
+str copy_str(str const * s) {
+	auto const ret = (str) { .len = s->len, .ptr = malloc(s->len + 1) };
+	memcpy(ret.ptr, s->ptr, s->len + 1);
+	return ret;
+}
 
 typedef enum {
 	BACKSLASH,
@@ -50,18 +55,14 @@ Expr * ast(size_t const size, Token const tokens[size], size_t const index) {
 		assert(size > index + 3);
 		assert(tokens[index+1].type == NAME);
 
-		auto const nameref = tokens[index+1].name;
-		auto const param = (str) { .len = nameref.len, .ptr = malloc(nameref.len + 1) };
-		memcpy(param.ptr, nameref.ptr, nameref.len + 1);
+		auto const param = copy_str(&tokens[index+1].name);
 
 		assert(tokens[index+2].type == DOT);
 		auto const body = ast(size, tokens, index + 3);
 
 		Expr * a = calloc(1, sizeof(Expr));
 
-		auto const toknameref = tok.name;
-		a->name = (str) { .len = toknameref.len, .ptr = malloc(nameref.len + 1)  };
-		memcpy(a->name.ptr, toknameref.ptr, toknameref.len + 1);
+		a->name = copy_str(&tok.name);
 		a->type = ABS;
 		a->as.abs = (Abstraction) { .param = param, .body = body };
 		return a;
@@ -69,12 +70,8 @@ Expr * ast(size_t const size, Token const tokens[size], size_t const index) {
 	if (tok.type == NAME) {
 		Expr * a = calloc(1, sizeof(Expr));
 		a->type = VAR;
-
-		auto const toknameref = tok.name;
-		a->name = (str) { .len = toknameref.len, .ptr = calloc(toknameref.len + 1, sizeof(char))  };
-		memcpy(a->name.ptr, toknameref.ptr, toknameref.len);
-		a->as.var = (str) { .len = toknameref.len, .ptr = calloc(toknameref.len + 1, sizeof(char))  };
-		memcpy(a->as.var.ptr, toknameref.ptr, toknameref.len);
+		a->name = copy_str(&tok.name);
+		a->as.var = copy_str(&tok.name);
 		return a;
 	}
 	UNREACHABLE(); // WILL LEAK
