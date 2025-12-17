@@ -10,6 +10,8 @@ typedef struct {
 	size_t len;
 	char * ptr;
 } str;
+
+[[nodiscard("allocation")]]
 str copy_str(str const * s) {
 	auto const ret = (str) { .len = s->len, .ptr = malloc(s->len + 1) };
 	memcpy(ret.ptr, s->ptr, s->len + 1);
@@ -48,33 +50,41 @@ struct Expr {
 	} as;
 };
 
-Expr * ast(size_t const size, Token const tokens[size], size_t const index) {
-	assert(size > index);
-	auto const tok = tokens[index];
-	if (tok.type == BACKSLASH) {
-		assert(size > index + 3);
-		assert(tokens[index+1].type == NAME);
+[[nodiscard("allocation")]]
+Expr * ast(size_t const size, Token const tokens[size], size_t const i) {
+	assert(size > i);
+	auto const tok = tokens[i];
+	switch (tok.type) {
+	case BACKSLASH: {
+		assert(size > i + 3);
+		assert(tokens[i+1].type == NAME);
 
-		auto const param = copy_str(&tokens[index+1].name);
+		auto const param = copy_str(&tokens[i+1].name);
 
-		assert(tokens[index+2].type == DOT);
-		auto const body = ast(size, tokens, index + 3);
+		assert(tokens[i+2].type == DOT);
+		auto const body = ast(size, tokens, i + 3);
 
 		Expr * a = calloc(1, sizeof(Expr));
-
-		a->name = copy_str(&tok.name);
-		a->type = ABS;
-		a->as.abs = (Abstraction) { .param = param, .body = body };
+		*a = (Expr) {
+			.name = copy_str(&tok.name),
+			.type = ABS,
+			.as.abs = (Abstraction) { .param = param, .body = body },
+		};
 		return a;
 	}
-	if (tok.type == NAME) {
+	case NAME: {
 		Expr * a = calloc(1, sizeof(Expr));
-		a->type = VAR;
-		a->name = copy_str(&tok.name);
-		a->as.var = copy_str(&tok.name);
+		*a = (Expr) {
+			.type = VAR,
+			.name = copy_str(&tok.name),
+			.as.var = copy_str(&tok.name),
+		};
 		return a;
 	}
-	UNREACHABLE(); // WILL LEAK
+	case DOT:
+	case SPACE:
+	default: UNREACHABLE(); // WILL LEAK
+	}
 }
 
 void print_expr(Expr const * e) {
