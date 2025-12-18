@@ -62,6 +62,14 @@ str copy_str(str const * s) {
 }
 
 [[nodiscard("allocation")]]
+str concat_str(str const * s0, str const * s1) {
+	auto const ret = (str) { .len = s0->len + s1->len, .ptr = malloc(s0->len + s1->len + 1) };
+	memcpy(ret.ptr, s0->ptr, s0->len);
+	memcpy(&ret.ptr[s0->len], s1->ptr, s1->len + 1);
+	return ret;
+}
+
+[[nodiscard("allocation")]]
 str to_str(char const * const s, size_t len) {
 	auto const ret = (str) { .len = len, .ptr = calloc(len + 1, sizeof(char)) };
 	memcpy(ret.ptr, s, len);
@@ -308,6 +316,33 @@ void print_tokens(size_t len, Token tokens[len]) {
 	printf("\n---\n");
 }
 
+Expr * mangle(Expr * e, str param_name, str mangle_name, size_t depth) {
+	if (e->type == ABS) {
+		assert(depth < (size_t) 99);
+		param_name = e->as.abs.param;
+		e->as.abs.param.len += 2;
+		e->as.abs.param.ptr = malloc(e->as.abs.param.len + 1);
+		snprintf(e->as.abs.param.ptr, e->as.abs.param.len + 1, "%s%.2zu", param_name.ptr, depth);
+		mangle(e->as.abs.body, param_name, e->as.abs.param, depth+1);
+		free(param_name.ptr);
+		return e;
+	}
+	if (e->type == VAR) {
+		auto const eqlen = (param_name.len == e->name.len);
+		if (eqlen && !strncmp(param_name.ptr, e->name.ptr, e->name.len)) {
+			free(e->name.ptr);
+			e->name = copy_str(&mangle_name);
+		}
+		return e;
+	}
+	if (e->type == APP) {
+		mangle(e->as.app.lhs, param_name, mangle_name, depth);
+		mangle(e->as.app.rhs, param_name, mangle_name, depth);
+		return e;
+	}
+	UNREACHABLE();
+}
+
 
 int main() {
 	/* APP {
@@ -322,6 +357,9 @@ int main() {
 	print_tokens(ts.len, ts.ptr);
 	size_t i = 0;
 	auto const e = ast(ts.len, ts.ptr, &i, true);
+	auto const pname = (str){};
+	auto mname = (str){};
+	auto const me = mangle(e, pname, mname, 0);
 	print_expr(e);
 	printf("\n");
 	free_expr(e);
