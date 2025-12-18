@@ -6,6 +6,7 @@
 #define TODO(x) do { printf("todo: %s", x); exit(EXIT_FAILURE); } while(0)
 #define UNREACHABLE() do { printf("unreachable: %s", __func__); exit(EXIT_FAILURE); } while(0)
 
+// VEC
 typedef struct {
 	size_t size_of_elem; /* in bytes */
 	size_t len;
@@ -47,6 +48,7 @@ void * pop(vec * v) {
 	return ret;
 }
 
+// STR
 typedef struct {
 	size_t len;
 	char * ptr;
@@ -66,11 +68,15 @@ str to_str(char const * const s, size_t len) {
 	return ret;
 }
 
+// --
+
 typedef enum {
 	BACKSLASH,
 	NAME,
 	DOT,
 	SPACE,
+	LPAREN,
+	RPAREN,
 } Token_type;
 
 typedef struct {
@@ -134,6 +140,14 @@ Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool 
 		};
 		break;
 	}
+	case LPAREN: {
+		assert(size > i + 2);
+		++i;
+		expr = ast(size, tokens, &i, true);
+		assert(tokens[i].type == RPAREN);
+		++i;
+		break;
+	}
 	case SPACE:
 	case DOT:
 	default: UNREACHABLE(); // WILL LEAK
@@ -157,6 +171,7 @@ Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool 
 
 void print_expr(Expr const * e) {
 	assert(e != nullptr);
+	printf("(");
 	switch (e->type) {
 		case VAR: {
 			printf("%s", e->name.ptr);
@@ -169,16 +184,15 @@ void print_expr(Expr const * e) {
 			break;
 		}
 		case APP: {
-			printf("(");
 			print_expr(e->as.app.lhs);
 			printf(" ");
 			print_expr(e->as.app.rhs);
-			printf(")");
 			break;
 		}
 		default: UNREACHABLE();
 
 	}
+	printf(")");
 }
 
 void free_expr(Expr * e) {
@@ -229,6 +243,18 @@ vec lexer(char const * s) {
 		case '.': {
 			push(&tokens, &(Token){
 				.type = DOT,
+				.name = to_str(&s[i], 1)
+			});
+	        } break;
+		case '(': {
+			push(&tokens, &(Token){
+				.type = LPAREN,
+				.name = to_str(&s[i], 1)
+			});
+	        } break;
+		case ')': {
+			push(&tokens, &(Token){
+				.type = RPAREN,
 				.name = to_str(&s[i], 1)
 			});
 	        } break;
@@ -292,11 +318,12 @@ int main() {
 	 * 	.rhs = VAR
 	 * }
 	 */
-	auto ts = lexer("\\x.x y z\n");
+	auto ts = lexer("\\x.(\\x.x) x\n");
 	print_tokens(ts.len, ts.ptr);
 	size_t i = 0;
 	auto const e = ast(ts.len, ts.ptr, &i, true);
 	print_expr(e);
+	printf("\n");
 	free_expr(e);
 	free_vec(&ts, free_vec_token);
 	free(ts.ptr);
