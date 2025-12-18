@@ -76,7 +76,7 @@ str to_str(char const * const s, size_t len) {
 	return ret;
 }
 
-// --
+// Token
 
 typedef enum {
 	BACKSLASH,
@@ -98,6 +98,28 @@ typedef enum {
 	APP,
 } Expr_type;
 
+void free_token(Token * t) {
+	if (t == nullptr) return;
+	if (t->name.ptr) {
+		free(t->name.ptr);
+		t->name.ptr = nullptr;
+	}
+}
+
+void free_vec_token(void * t) {
+	free_token((Token *)t);
+	t = nullptr;
+}
+
+void print_tokens(size_t len, Token tokens[len]) {
+	for (size_t i = 0; i < len; ++i) {
+		printf("%s", tokens[i].name.ptr);
+	}
+	printf("\n---\n");
+}
+
+// Expression
+
 typedef struct Expr Expr;
 typedef struct { str param; Expr * body; } Abstraction;
 typedef struct { Expr * lhs; Expr * rhs; } Application;
@@ -111,71 +133,6 @@ struct Expr {
 		Application app;
 	} as;
 };
-
-[[nodiscard("allocation")]]
-Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool right_assosiative) {
-	size_t i = *ii;
-	assert(size > i);
-	auto const tok = tokens[i];
-	Expr * expr = nullptr;
-	switch (tok.type) {
-	case BACKSLASH: {
-		assert(size > i + 3);
-		assert(tokens[i+1].type == NAME);
-
-		auto const param = copy_str(&tokens[i+1].name);
-
-		assert(tokens[i+2].type == DOT);
-
-		i = i+3;
-		auto const body = ast(size, tokens, &i, true);
-
-		expr = calloc(1, sizeof(Expr));
-		*expr = (Expr) {
-			.name = copy_str(&tok.name),
-			.type = ABS,
-			.as.abs = (Abstraction) { .param = param, .body = body },
-		};
-		break;
-	}
-	case NAME: {
-		i = i + 1;
-		expr = calloc(1, sizeof(Expr));
-		*expr = (Expr) {
-			.type = VAR,
-			.name = copy_str(&tok.name),
-			.as.var = copy_str(&tok.name),
-		};
-		break;
-	}
-	case LPAREN: {
-		assert(size > i + 2);
-		++i;
-		expr = ast(size, tokens, &i, true);
-		assert(tokens[i].type == RPAREN);
-		++i;
-		break;
-	}
-	case SPACE:
-	case DOT:
-	default: UNREACHABLE(); // WILL LEAK
-	}
-	assert(*ii != i);
-	while (right_assosiative && i+1 < size && tokens[i].type == SPACE) {
-		i = i + 1;
-		auto const lhs = expr;
-		auto const rhs = ast(size, tokens, &i, false);
-
-		expr = calloc(1, sizeof(Expr));
-		*expr = (Expr) {
-			.name = {},
-			.type = APP,
-			.as.app = (Application) { .lhs = lhs, .rhs = rhs },
-		};
-	}
-	*ii = i;
-	return expr;
-}
 
 void print_expr(Expr const * e) {
 	assert(e != nullptr);
@@ -296,70 +253,112 @@ vec lexer(char const * s) {
 	return tokens;
 }
 
-void free_token(Token * t) {
-	if (t == nullptr) return;
-	if (t->name.ptr) {
-		free(t->name.ptr);
-		t->name.ptr = nullptr;
+[[nodiscard("allocation")]]
+Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool right_assosiative) {
+	size_t i = *ii;
+	assert(size > i);
+	auto const tok = tokens[i];
+	Expr * expr = nullptr;
+	switch (tok.type) {
+	case BACKSLASH: {
+		assert(size > i + 3);
+		assert(tokens[i+1].type == NAME);
+
+		auto const param = copy_str(&tokens[i+1].name);
+
+		assert(tokens[i+2].type == DOT);
+
+		i = i+3;
+		auto const body = ast(size, tokens, &i, true);
+
+		expr = calloc(1, sizeof(Expr));
+		*expr = (Expr) {
+			.name = copy_str(&tok.name),
+			.type = ABS,
+			.as.abs = (Abstraction) { .param = param, .body = body },
+		};
+		break;
 	}
-}
-
-void free_vec_token(void * t) {
-	free_token((Token *)t);
-	t = nullptr;
-}
-
-void print_tokens(size_t len, Token tokens[len]) {
-	for (size_t i = 0; i < len; ++i) {
-		printf("%s", tokens[i].name.ptr);
+	case NAME: {
+		i = i + 1;
+		expr = calloc(1, sizeof(Expr));
+		*expr = (Expr) {
+			.type = VAR,
+			.name = copy_str(&tok.name),
+			.as.var = copy_str(&tok.name),
+		};
+		break;
 	}
-	printf("\n---\n");
+	case LPAREN: {
+		assert(size > i + 2);
+		++i;
+		expr = ast(size, tokens, &i, true);
+		assert(tokens[i].type == RPAREN);
+		++i;
+		break;
+	}
+	case SPACE:
+	case DOT:
+	default: UNREACHABLE(); // WILL LEAK
+	}
+	assert(*ii != i);
+	while (right_assosiative && i+1 < size && tokens[i].type == SPACE) {
+		i = i + 1;
+		auto const lhs = expr;
+		auto const rhs = ast(size, tokens, &i, false);
+
+		expr = calloc(1, sizeof(Expr));
+		*expr = (Expr) {
+			.name = {},
+			.type = APP,
+			.as.app = (Application) { .lhs = lhs, .rhs = rhs },
+		};
+	}
+	*ii = i;
+	return expr;
 }
 
-Expr * mangle(Expr * e, str param_name, str mangle_name, size_t depth) {
-	if (e->type == ABS) {
-		assert(depth < (size_t) 99);
+constexpr size_t SHADOW_MAX = 99;
+constexpr size_t SHADOW_LEN = 2;
+void shadow(Expr * e, str param_name, str new_param_name, size_t depth) {
+	switch (e->type) {
+	case ABS: {
+		assert(depth <= SHADOW_MAX);
 		param_name = e->as.abs.param;
-		e->as.abs.param.len += 2;
+		e->as.abs.param.len += SHADOW_LEN;
 		e->as.abs.param.ptr = malloc(e->as.abs.param.len + 1);
-		snprintf(e->as.abs.param.ptr, e->as.abs.param.len + 1, "%s%.2zu", param_name.ptr, depth);
-		mangle(e->as.abs.body, param_name, e->as.abs.param, depth+1);
+		snprintf(e->as.abs.param.ptr,
+			 e->as.abs.param.len + 1,
+			 "%s%.2zu", /* %s%.SHADOW_LENzu */
+			 param_name.ptr,
+			 depth);
+		shadow(e->as.abs.body, param_name, e->as.abs.param, depth+1);
 		free(param_name.ptr);
-		return e;
+		break;
 	}
-	if (e->type == VAR) {
+	case VAR: {
 		auto const eqlen = (param_name.len == e->name.len);
 		if (eqlen && !strncmp(param_name.ptr, e->name.ptr, e->name.len)) {
 			free(e->name.ptr);
-			e->name = copy_str(&mangle_name);
+			e->name = copy_str(&new_param_name);
 		}
-		return e;
+		break;
 	}
-	if (e->type == APP) {
-		mangle(e->as.app.lhs, param_name, mangle_name, depth);
-		mangle(e->as.app.rhs, param_name, mangle_name, depth);
-		return e;
+	case APP: {
+		shadow(e->as.app.lhs, param_name, new_param_name, depth);
+		shadow(e->as.app.rhs, param_name, new_param_name, depth);
+		break;
 	}
-	UNREACHABLE();
+	default: { UNREACHABLE(); break; }
+	}
 }
 
-
 int main() {
-	/* APP {
-	 * 	.lhs = ABS {
-	 * 		.param = NAME
-	 * 		.body = NAME
-	 * 	}
-	 * 	.rhs = VAR
-	 * }
-	 */
 	auto ts = lexer("\\x.(\\x.x) x\n");
 	print_tokens(ts.len, ts.ptr);
 	size_t i = 0;
 	auto const e = ast(ts.len, ts.ptr, &i, true);
-	auto const pname = (str){};
-	auto mname = (str){};
-	auto const me = mangle(e, pname, mname, 0);
+	shadow(e, (str){}, (str){}, 0);
 	print_expr(e);
 	printf("\n");
 	free_expr(e);
