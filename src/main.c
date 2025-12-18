@@ -99,9 +99,11 @@ struct Expr {
 };
 
 [[nodiscard("allocation")]]
-Expr * ast(size_t const size, Token const tokens[size], size_t const i) {
+Expr * ast(size_t const size, Token const tokens[size], size_t * const ii) {
+	size_t i = *ii;
 	assert(size > i);
 	auto const tok = tokens[i];
+	Expr * expr = nullptr;
 	switch (tok.type) {
 	case BACKSLASH: {
 		assert(size > i + 3);
@@ -110,43 +112,68 @@ Expr * ast(size_t const size, Token const tokens[size], size_t const i) {
 		auto const param = copy_str(&tokens[i+1].name);
 
 		assert(tokens[i+2].type == DOT);
-		auto const body = ast(size, tokens, i + 3);
 
-		Expr * a = calloc(1, sizeof(Expr));
-		*a = (Expr) {
+		i = i+3;
+		auto const body = ast(size, tokens, &i);
+
+		expr = calloc(1, sizeof(Expr));
+		*expr = (Expr) {
 			.name = copy_str(&tok.name),
 			.type = ABS,
 			.as.abs = (Abstraction) { .param = param, .body = body },
 		};
-		return a;
+		break;
 	}
 	case NAME: {
-		Expr * a = calloc(1, sizeof(Expr));
-		*a = (Expr) {
+		i = i + 1;
+		expr = calloc(1, sizeof(Expr));
+		*expr = (Expr) {
 			.type = VAR,
 			.name = copy_str(&tok.name),
 			.as.var = copy_str(&tok.name),
 		};
-		return a;
+		break;
 	}
 	case DOT:
 	case SPACE:
 	default: UNREACHABLE(); // WILL LEAK
 	}
+	assert(*ii != i);
+	if (i+1 < size && tokens[i].type == SPACE) {
+		i = i + 1;
+		auto const lhs = expr;
+		auto const rhs = ast(size, tokens, &i);
+
+		expr = calloc(1, sizeof(Expr));
+		*expr = (Expr) {
+			.name = {},
+			.type = APP,
+			.as.app = (Application) { .lhs = lhs, .rhs = rhs },
+		};
+	}
+	*ii = i;
+	return expr;
 }
 
 void print_expr(Expr const * e) {
 	assert(e != nullptr);
-	printf("%s", e->name.ptr);
 	switch (e->type) {
-		case VAR: break;
+		case VAR: {
+			printf("%s", e->name.ptr);
+			break;
+		}
 		case ABS: {
+			printf("%s", e->name.ptr);
 			printf("%s.", e->as.abs.param.ptr);
 			print_expr(e->as.abs.body);
 			break;
 		}
 		case APP: {
-			TODO("print_expr APP");
+			printf("(");
+			print_expr(e->as.app.lhs);
+			printf(" ");
+			print_expr(e->as.app.rhs);
+			printf(")");
 			break;
 		}
 		default: UNREACHABLE();
@@ -170,7 +197,10 @@ void free_expr(Expr * e) {
 			break;
 		}
 		case APP: {
-			TODO("print_expr APP");
+			free_expr(e->as.app.lhs);
+			e->as.app.lhs = nullptr;
+			free_expr(e->as.app.rhs);
+			e->as.app.rhs = nullptr;
 			break;
 		}
 		default: UNREACHABLE();
@@ -212,11 +242,14 @@ vec lexer(char const * s) {
 			s[i+len] == '\t' ||
 			s[i+len] == '\r' ||
 			s[i+len] == '\n'
-			; ++len);
-			push(&tokens, &(Token){
-				.type = SPACE,
-				.name = to_str(&s[i], len)
-			});
+			; ++len) {};
+			//if (s[i+len] != '\0') {
+				push(&tokens, &(Token){
+					.type = SPACE,
+					.name = to_str(&s[i], len)
+				});
+			//}
+			i += len - 1; // -1 since we ++i in the for loop
 	        } break;
 		case '\0': { UNREACHABLE(); } break;
 		default: {
@@ -242,6 +275,13 @@ void free_vec_token(void * t) {
 	t = nullptr;
 }
 
+void print_tokens(size_t len, Token tokens[len]) {
+	for (size_t i = 0; i < len; ++i) {
+		printf("%s", tokens[i].name.ptr);
+	}
+	printf("\n---\n");
+}
+
 
 int main() {
 	/* APP {
@@ -252,15 +292,12 @@ int main() {
 	 * 	.rhs = VAR
 	 * }
 	 */
-	Token a[] = {
-		{ .type = BACKSLASH, .name = { 1, "\\"} },
-		{ .type = NAME, .name = { 1, "x" } },
-		{ .type = DOT, .name = { 1, "." } },
-		{ .type = NAME, .name = { 1, "x" } },
-	};
-	auto ts = lexer("\\x.x");
-	auto const e = ast(ts.len, ts.ptr, 0);
+	auto ts = lexer("\\x.x y\n");
+	print_tokens(ts.len, ts.ptr);
+	size_t i = 0;
+	auto const e = ast(ts.len, ts.ptr, &i);
 	print_expr(e);
 	free_expr(e);
 	free_vec(&ts, free_vec_token);
+	free(ts.ptr);
 }
