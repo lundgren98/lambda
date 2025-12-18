@@ -99,7 +99,7 @@ struct Expr {
 };
 
 [[nodiscard("allocation")]]
-Expr * ast(size_t const size, Token const tokens[size], size_t * const ii) {
+Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool right_assosiative) {
 	size_t i = *ii;
 	assert(size > i);
 	auto const tok = tokens[i];
@@ -114,7 +114,7 @@ Expr * ast(size_t const size, Token const tokens[size], size_t * const ii) {
 		assert(tokens[i+2].type == DOT);
 
 		i = i+3;
-		auto const body = ast(size, tokens, &i);
+		auto const body = ast(size, tokens, &i, true);
 
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
@@ -134,15 +134,15 @@ Expr * ast(size_t const size, Token const tokens[size], size_t * const ii) {
 		};
 		break;
 	}
-	case DOT:
 	case SPACE:
+	case DOT:
 	default: UNREACHABLE(); // WILL LEAK
 	}
 	assert(*ii != i);
-	if (i+1 < size && tokens[i].type == SPACE) {
+	while (right_assosiative && i+1 < size && tokens[i].type == SPACE) {
 		i = i + 1;
 		auto const lhs = expr;
-		auto const rhs = ast(size, tokens, &i);
+		auto const rhs = ast(size, tokens, &i, false);
 
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
@@ -292,10 +292,10 @@ int main() {
 	 * 	.rhs = VAR
 	 * }
 	 */
-	auto ts = lexer("\\x.x y\n");
+	auto ts = lexer("\\x.x y z\n");
 	print_tokens(ts.len, ts.ptr);
 	size_t i = 0;
-	auto const e = ast(ts.len, ts.ptr, &i);
+	auto const e = ast(ts.len, ts.ptr, &i, true);
 	print_expr(e);
 	free_expr(e);
 	free_vec(&ts, free_vec_token);
