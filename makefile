@@ -1,4 +1,16 @@
 
+SRC_DIR = src
+OBJ_DIR = build
+SRC = $(wildcard $(SRC_DIR)/*.c)
+OBJ = $(patsubst $(SRC_DIR)/%.c, $(OBJ_DIR)/%.o, $(SRC))
+CFLAGS = --std=c23 -g -Werror -Wextra -Wpedantic -Wimplicit-fallthrough=5 -fsanitize=address
+LDFLAGS = -fsanitize=address
 
-foo: src/main.c
-	$(CC) --std=c23 -g -Werror -Wextra -Wpedantic -Wimplicit-fallthrough=5 -fsanitize=address $^ -o $@
+foo: $(OBJ)
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(OBJ_DIR)/%.o:  $(SRC_DIR)/%.c
+	$(CC) $(CFLAGS) -c $? -o $@
+
+$(OBJ_DIR):
+	mkdir $(OBJDIR)
