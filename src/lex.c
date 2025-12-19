@@ -14,6 +14,11 @@ void free_vec_token(void * t) {
 	t = nullptr;
 }
 
+void free_tokens(vec ts) {
+	free_vec(&ts, free_vec_token);
+	free(ts.ptr);
+}
+
 void print_tokens(size_t len, Token tokens[len]) {
 	for (size_t i = 0; i < len; ++i) {
 		printf("%s", tokens[i].name.ptr);

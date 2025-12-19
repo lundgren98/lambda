@@ -60,7 +60,7 @@ void free_expr(Expr * e) {
 }
 
 [[nodiscard("allocation")]]
-Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool right_assosiative) {
+Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool right_assosiative) {
 	size_t i = *ii;
 	assert(size > i);
 	auto const tok = tokens[i];
@@ -75,7 +75,7 @@ Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool 
 		assert(tokens[i+2].type == DOT);
 
 		i = i+3;
-		auto const body = ast(size, tokens, &i, true);
+		auto const body = _ast(size, tokens, &i, true);
 
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
@@ -98,7 +98,7 @@ Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool 
 	case LPAREN: {
 		assert(size > i + 2);
 		++i;
-		expr = ast(size, tokens, &i, true);
+		expr = _ast(size, tokens, &i, true);
 		assert(tokens[i].type == RPAREN);
 		++i;
 		break;
@@ -111,7 +111,7 @@ Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool 
 	while (right_assosiative && i+1 < size && tokens[i].type == SPACE) {
 		i = i + 1;
 		auto const lhs = expr;
-		auto const rhs = ast(size, tokens, &i, false);
+		auto const rhs = _ast(size, tokens, &i, false);
 
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
@@ -124,9 +124,16 @@ Expr * ast(size_t const size, Token const tokens[size], size_t * const ii, bool 
 	return expr;
 }
 
+[[nodiscard("allocation")]]
+Expr * ast(size_t const size, Token const tokens[size]) {
+	size_t i = 0;
+	return _ast(size, tokens, &i, true);
+}
+
+
 constexpr size_t SHADOW_MAX = 99;
 constexpr size_t SHADOW_LEN = 2;
-void shadow(Expr * e, str param_name, str new_param_name, size_t depth) {
+void _shadow(Expr * e, str param_name, str new_param_name, size_t depth) {
 	switch (e->type) {
 	case ABS: {
 		assert(depth <= SHADOW_MAX);
@@ -138,7 +145,7 @@ void shadow(Expr * e, str param_name, str new_param_name, size_t depth) {
 			 "%s%.2zu", /* %s%.SHADOW_LENzu */
 			 param_name.ptr,
 			 depth);
-		shadow(e->as.abs.body, param_name, e->as.abs.param, depth+1);
+		_shadow(e->as.abs.body, param_name, e->as.abs.param, depth+1);
 		free(param_name.ptr);
 		break;
 	}
@@ -151,10 +158,14 @@ void shadow(Expr * e, str param_name, str new_param_name, size_t depth) {
 		break;
 	}
 	case APP: {
-		shadow(e->as.app.lhs, param_name, new_param_name, depth);
-		shadow(e->as.app.rhs, param_name, new_param_name, depth);
+		_shadow(e->as.app.lhs, param_name, new_param_name, depth);
+		_shadow(e->as.app.rhs, param_name, new_param_name, depth);
 		break;
 	}
 	default: { UNREACHABLE(); break; }
 	}
+}
+
+void shadow(Expr * e) {
+	_shadow(e, (str){}, (str){}, 0);
 }
