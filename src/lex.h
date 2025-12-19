@@ -1,0 +1,25 @@
+#ifndef LEX_H
+#define LEX_H
+#include "util.h"
+
+typedef enum {
+	BACKSLASH,
+	NAME,
+	DOT,
+	SPACE,
+	LPAREN,
+	RPAREN,
+} Token_type;
+
+typedef struct {
+	Token_type type;
+	str name;
+} Token;
+
+[[nodiscard("allocation")]]
+/* vec of Tokens! */
+vec lexer(char const * s);
+void print_tokens(size_t len, Token tokens[len]);
+void free_tokens(vec);
+
+#endif
