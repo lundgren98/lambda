@@ -21,17 +21,15 @@ void push(vec * v, void * elem) {
 	++v->len;
 }
 
-static inline void * get(vec * v, size_t i) {
+void * get(vec * v, size_t i) {
 	assert(v->len > i);
 	return &((char *) v->ptr)[i * v->size_of_elem];
 }
 
-static inline
 void * last(vec * v) {
 	return get(v, v->len - 1);
 }
 
-static inline
 void * pop(vec * v) {
 	auto const ret = last(v);
 	--v->len;

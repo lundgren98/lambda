@@ -6,8 +6,7 @@
 #define TODO(x) do { printf("todo: %s", x); exit(EXIT_FAILURE); } while(0)
 #define UNREACHABLE() do { printf("unreachable: %s", __func__); exit(EXIT_FAILURE); } while(0)
 
-/* A dynamic array.
- * WARNING: loses all type information!
+/* A dynamic array. WARNING: loses all type information!
  */
 typedef struct {
 	size_t size_of_elem; /* in bytes */
@@ -20,13 +19,10 @@ void free_vec(vec * v, void (* callback)(void *));
 
 void push(vec * v, void * elem);
 
-static inline
 void * get(vec * v, size_t i);
 
-static inline
 void * last(vec * v);
 
-static inline
 void * pop(vec * v);
 
 // STR

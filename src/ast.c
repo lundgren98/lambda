@@ -1,7 +1,9 @@
 #include <stdio.h>
 #include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 #include "ast.h"
+#include "util.h"
 
 void print_expr(Expr const * e) {
 	assert(e != nullptr);
@@ -130,14 +132,36 @@ Expr * ast(size_t const size, Token const tokens[size]) {
 	return _ast(size, tokens, &i, true);
 }
 
+struct name_mask {
+	/* how many times the orig name has occured at this depth */
+	size_t occur;
+	str orig;
+	str new;
+};
 
 constexpr size_t SHADOW_MAX = 99;
 constexpr size_t SHADOW_LEN = 2;
-void _shadow(Expr * e, str param_name, str new_param_name, size_t depth) {
+void _shadow(Expr * e, vec name_pairs) {
 	switch (e->type) {
 	case ABS: {
+		auto eq = false;
+		size_t i = name_pairs.len;
+		struct name_mask * np = nullptr;
+		for (; i > 0; --i) {
+			np = get(&name_pairs, i - 1);
+			if (np->orig.len != e->as.abs.param.len) {
+				continue;
+			}
+			if (strncmp(np->orig.ptr, e->as.abs.param.ptr, np->orig.len)) {
+				continue;
+			}
+			eq = true;
+			break;
+		}
+		assert(eq == (bool) i); // annars har jag tänkt krokigt
+		auto const depth = eq ? np->occur + 1 : 0;
 		assert(depth <= SHADOW_MAX);
-		param_name = e->as.abs.param;
+		auto const param_name = e->as.abs.param;
 		e->as.abs.param.len += SHADOW_LEN;
 		e->as.abs.param.ptr = malloc(e->as.abs.param.len + 1);
 		snprintf(e->as.abs.param.ptr,
@@ -145,21 +169,42 @@ void _shadow(Expr * e, str param_name, str new_param_name, size_t depth) {
 			 "%s%.2zu", /* %s%.SHADOW_LENzu */
 			 param_name.ptr,
 			 depth);
-		_shadow(e->as.abs.body, param_name, e->as.abs.param, depth+1);
+		push(&name_pairs, &(struct name_mask){
+			.occur = depth,
+			.orig = param_name,
+			.new = e->as.abs.param
+		}); // worry about performance later, not now...
+		_shadow(e->as.abs.body, name_pairs); // copy for all I care
 		free(param_name.ptr);
 		break;
 	}
 	case VAR: {
-		auto const eqlen = (param_name.len == e->name.len);
-		if (eqlen && !strncmp(param_name.ptr, e->name.ptr, e->name.len)) {
+		auto eq = false;
+		size_t i = name_pairs.len;
+		struct name_mask * np = nullptr;
+		for (; i > 0; --i) {
+			np = get(&name_pairs, i - 1);
+			if (np->orig.len != e->name.len) {
+				continue;
+			}
+			if (strncmp(np->orig.ptr, e->name.ptr, np->orig.len)) {
+				continue;
+			}
+			eq = true;
+			break;
+		}
+		assert(eq == (bool) i); // annars har jag tänkt krokigt
+		auto const depth = eq ? np->occur + 1 : 0;
+		assert(depth <= SHADOW_MAX);
+		if (eq) {
 			free(e->name.ptr);
-			e->name = copy_str(&new_param_name);
+			e->name = copy_str(&np->new);
 		}
 		break;
 	}
 	case APP: {
-		_shadow(e->as.app.lhs, param_name, new_param_name, depth);
-		_shadow(e->as.app.rhs, param_name, new_param_name, depth);
+		_shadow(e->as.app.lhs, name_pairs);
+		_shadow(e->as.app.rhs, name_pairs);
 		break;
 	}
 	default: { UNREACHABLE(); break; }
@@ -167,5 +212,11 @@ void _shadow(Expr * e, str param_name, str new_param_name, size_t depth) {
 }
 
 void shadow(Expr * e) {
-	_shadow(e, (str){}, (str){}, 0);
+	auto name_pairs = (vec){
+		.size_of_elem = sizeof(struct name_mask),
+		.cap = 16,
+	};
+	name_pairs.ptr = malloc(name_pairs.cap * name_pairs.size_of_elem);
+	_shadow(e, name_pairs);
+	free(name_pairs.ptr);
 }
