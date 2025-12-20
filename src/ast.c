@@ -149,14 +149,9 @@ void _shadow(Expr * e, vec name_pairs) {
 		struct name_mask * np = nullptr;
 		for (; i > 0; --i) {
 			np = get(&name_pairs, i - 1);
-			if (np->orig.len != e->as.abs.param.len) {
-				continue;
-			}
-			if (strncmp(np->orig.ptr, e->as.abs.param.ptr, np->orig.len)) {
-				continue;
-			}
-			eq = true;
-			break;
+			eq = np->orig.len == e->as.abs.param.len &&
+				!strncmp(np->orig.ptr, e->as.abs.param.ptr, np->orig.len);
+			if (eq) break;
 		}
 		assert(eq == (bool) i); // annars har jag tänkt krokigt
 		auto const depth = eq ? np->occur + 1 : 0;
