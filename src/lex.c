@@ -1,4 +1,5 @@
 #include "lex.h"
+#include "util.h"
 #include <stdio.h>
 
 void free_token(Token * t) {
@@ -24,6 +25,20 @@ void print_tokens(size_t len, Token tokens[len]) {
 		printf("%s", tokens[i].name.ptr);
 	}
 	printf("\n---\n");
+}
+
+static inline
+bool c_is_legal(char c) {
+	return (c > ' ' &&
+		c != '.' &&
+		c != '(' &&
+		c != ')' &&
+		c != '\\');
+}
+
+static inline
+bool c_is_beg_legal(char c) {
+	return (!('0' <= c && c <= '9') && c_is_legal(c));
 }
 
 [[nodiscard("allocation")]]
@@ -80,10 +95,18 @@ vec lexer(char const * s) {
 	        } break;
 		case '\0': { UNREACHABLE(); } break;
 		default: {
+			if (!c_is_beg_legal(s[i])) {
+				printf("illegal: %d a.k.a \"%c\"", s[i], s[i]);
+				UNREACHABLE();
+				break;
+			}
+			size_t len = 1;
+			while (c_is_legal(s[i+len])) ++len;
 			push(&tokens, &(Token){
 				.type = NAME,
-				.name = to_str(&s[i], 1)
+				.name = to_str(&s[i], len)
 			});
+			i += len - 1; // -1 since we ++i in the for loop
 	        } break;
 	}
 	return tokens;

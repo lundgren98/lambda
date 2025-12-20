@@ -4,7 +4,7 @@
 #include <stdio.h>
 
 int main() {
-	auto ts = lexer("\\y.(\\x.\\y.x y) x\n");
+	auto ts = lexer("(\\foo.bar foo) baz");
 	print_tokens(ts.len, ts.ptr);
 	size_t i = 0;
 	auto const e = ast(ts.len, ts.ptr);

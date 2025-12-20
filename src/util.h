@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define TODO(x) do { printf("todo: %s", x); exit(EXIT_FAILURE); } while(0)
-#define UNREACHABLE() do { printf("unreachable: %s", __func__); exit(EXIT_FAILURE); } while(0)
+#define UNREACHABLE() do { printf("unreachable: %s at %s:%zu\n", __func__, __FILE__, __LINE__); exit(EXIT_FAILURE); } while(0)
 
 /* A dynamic array. WARNING: loses all type information!
  */
