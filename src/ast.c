@@ -62,6 +62,7 @@ void free_expr(Expr * e) {
 }
 
 [[nodiscard("allocation")]]
+static
 Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool right_assosiative) {
 	size_t i = *ii;
 	assert(size > i);
@@ -71,14 +72,10 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 	case BACKSLASH: {
 		assert(size > i + 3);
 		assert(tokens[i+1].type == NAME);
-
-		auto const param = copy_str(&tokens[i+1].name);
-
 		assert(tokens[i+2].type == DOT);
-
+		auto const param = copy_str(&tokens[i+1].name);
 		i = i+3;
 		auto const body = _ast(size, tokens, &i, true);
-
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
 			.name = copy_str(&tok.name),
@@ -88,13 +85,13 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 		break;
 	}
 	case NAME: {
-		i = i + 1;
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
 			.type = VAR,
 			.name = copy_str(&tok.name),
 			.as.var = copy_str(&tok.name),
 		};
+		++i;
 		break;
 	}
 	case LPAREN: {
@@ -111,10 +108,9 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 	}
 	assert(*ii != i);
 	while (right_assosiative && i+1 < size && tokens[i].type == SPACE) {
-		i = i + 1;
+		++i;
 		auto const lhs = expr;
 		auto const rhs = _ast(size, tokens, &i, false);
-
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
 			.name = {},
@@ -139,33 +135,37 @@ struct name_mask {
 	str new;
 };
 
+/* Returns nullptr if there was no match */
+struct name_mask * get_matching_mask(str const * const s, vec const * const name_pairs) {
+	auto eq = false;
+	struct name_mask * np = nullptr;
+	for (size_t i = name_pairs->len; i > 0; --i) {
+		np = get(name_pairs, i - 1);
+		eq = np->orig.len == s->len &&
+			!strncmp(np->orig.ptr, s->ptr, s->len);
+		if (eq) return np;
+	}
+	return nullptr;
+}
+
 constexpr size_t SHADOW_MAX = 99;
 constexpr size_t SHADOW_LEN = 2;
 void _shadow(Expr * e, vec name_pairs) {
 	switch (e->type) {
 	case ABS: {
-		auto eq = false;
-		size_t i = name_pairs.len;
-		struct name_mask * np = nullptr;
-		for (; i > 0; --i) {
-			np = get(&name_pairs, i - 1);
-			eq = np->orig.len == e->as.abs.param.len &&
-				!strncmp(np->orig.ptr, e->as.abs.param.ptr, np->orig.len);
-			if (eq) break;
-		}
-		assert(eq == (bool) i); // annars har jag tänkt krokigt
-		auto const depth = eq ? np->occur + 1 : 0;
-		assert(depth <= SHADOW_MAX);
 		auto const param_name = e->as.abs.param;
+		auto const np = get_matching_mask(&param_name, &name_pairs);
+		auto const occur = (np) ? np->occur + 1 : 0;
+		assert(occur <= SHADOW_MAX);
 		e->as.abs.param.len += SHADOW_LEN;
 		e->as.abs.param.ptr = malloc(e->as.abs.param.len + 1);
 		snprintf(e->as.abs.param.ptr,
 			 e->as.abs.param.len + 1,
 			 "%s%.2zu", /* %s%.SHADOW_LENzu */
 			 param_name.ptr,
-			 depth);
+			 occur);
 		push(&name_pairs, &(struct name_mask){
-			.occur = depth,
+			.occur = occur,
 			.orig = param_name,
 			.new = e->as.abs.param
 		}); // worry about performance later, not now...
@@ -174,24 +174,8 @@ void _shadow(Expr * e, vec name_pairs) {
 		break;
 	}
 	case VAR: {
-		auto eq = false;
-		size_t i = name_pairs.len;
-		struct name_mask * np = nullptr;
-		for (; i > 0; --i) {
-			np = get(&name_pairs, i - 1);
-			if (np->orig.len != e->name.len) {
-				continue;
-			}
-			if (strncmp(np->orig.ptr, e->name.ptr, np->orig.len)) {
-				continue;
-			}
-			eq = true;
-			break;
-		}
-		assert(eq == (bool) i); // annars har jag tänkt krokigt
-		auto const depth = eq ? np->occur + 1 : 0;
-		assert(depth <= SHADOW_MAX);
-		if (eq) {
+		auto const np = get_matching_mask(&e->as.var, &name_pairs);
+		if (np) {
 			free(e->name.ptr);
 			e->name = copy_str(&np->new);
 		}

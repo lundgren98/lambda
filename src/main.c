@@ -4,9 +4,8 @@
 #include <stdio.h>
 
 int main() {
-	auto ts = lexer("(\\foo.bar foo) baz");
+	auto ts = lexer("\\x.(\\x.x x) x");
 	print_tokens(ts.len, ts.ptr);
-	size_t i = 0;
 	auto const e = ast(ts.len, ts.ptr);
 	free_tokens(ts);
 	shadow(e);

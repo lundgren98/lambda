@@ -21,7 +21,7 @@ void push(vec * v, void * elem) {
 	++v->len;
 }
 
-void * get(vec * v, size_t i) {
+void * get(vec const * const v, size_t i) {
 	assert(v->len > i);
 	return &((char *) v->ptr)[i * v->size_of_elem];
 }
