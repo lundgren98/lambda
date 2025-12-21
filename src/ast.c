@@ -146,24 +146,24 @@ struct name_mask * get_matching_mask(str const * const s, vec const * const name
 	return nullptr;
 }
 
-constexpr size_t SHADOW_MAX = 99;
-constexpr size_t SHADOW_LEN = 2;
+constexpr size_t SHADOW_MAX = 999;
+constexpr size_t SHADOW_LEN = 3;
 void _shadow(Expr * e, vec name_pairs) {
 	switch (e->type) {
 	case ABS: {
 		auto const param_name = e->as.abs.param;
 		auto const np = get_matching_mask(&param_name, &name_pairs);
 		auto const occur = (np) ? np->occur + 1 : 0;
-		assert(occur <= SHADOW_MAX);
+		assert(e->source_location <= SHADOW_MAX);
 		e->as.abs.param.len += SHADOW_LEN;
 		e->as.abs.param.ptr = malloc(e->as.abs.param.len + 1);
 		snprintf(e->as.abs.param.ptr,
 			 e->as.abs.param.len + 1,
-			 "%s%.2zu", /* %s%.SHADOW_LENzu */
+			 "%s%.3zu", /* %s%.SHADOW_LENzu */
 			 param_name.ptr,
-			 occur);
+			 e->source_location);
 		push(&name_pairs, &(struct name_mask){
-			.occur = occur,
+			.occur = e->source_location,
 			.orig = param_name,
 			.new = e->as.abs.param
 		}); // worry about performance later, not now...

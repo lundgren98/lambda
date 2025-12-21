@@ -54,7 +54,7 @@ Expr * beta_reduce(Expr ** expr, str param, Expr * substitution, bool reduce) {
 }
 
 int main() {
-	auto ts = lexer("(\\y.(\\x.x) z) y");
+	auto ts = lexer("(\\x.(\\x.x) x) \\x.x");
 	print_tokens(ts.len, ts.ptr);
 	auto e = ast(ts.len, ts.ptr);
 	free_tokens(ts);
