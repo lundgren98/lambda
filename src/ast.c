@@ -177,7 +177,9 @@ void _shadow(Expr * e, vec name_pairs) {
 		auto const np = get_matching_mask(&e->as.var, &name_pairs);
 		if (np) {
 			free(e->name.ptr);
+			free(e->as.var.ptr);
 			e->name = copy_str(&np->new);
+			e->as.var = copy_str(&np->new);
 		}
 		break;
 	}
