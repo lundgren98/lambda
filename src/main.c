@@ -10,7 +10,6 @@ Expr * beta_reduce_once(Expr * e, str param, Expr * substitution, bool reduce) {
 	case ABS: {
 		if (reduce && substitution) {
 			auto const new = beta_reduce_once(e->as.abs.body, e->as.abs.param, substitution, false);
-			free(e->name.ptr);
 			free(e->as.abs.param.ptr);
 			free(e);
 			e = new;
@@ -22,7 +21,6 @@ Expr * beta_reduce_once(Expr * e, str param, Expr * substitution, bool reduce) {
 	case VAR: {
 		if (substitution && e->as.var.len == param.len && !strncmp(e->as.var.ptr, param.ptr, param.len)) {
 			free(e->as.var.ptr);
-			free(e->name.ptr);
 			free(e);
 			/* hmmmmm... */
 			e = substitution;
@@ -32,7 +30,6 @@ Expr * beta_reduce_once(Expr * e, str param, Expr * substitution, bool reduce) {
 	case APP: {
 		if (reduce) {
 			auto const new = beta_reduce_once(e->as.app.lhs, param, e->as.app.rhs, reduce);
-			free(e->name.ptr);
 			free(e);
 			e = new;
 		} else {

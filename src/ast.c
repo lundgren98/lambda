@@ -10,11 +10,11 @@ void print_expr(Expr const * e) {
 	printf("(");
 	switch (e->type) {
 		case VAR: {
-			printf("%s", e->name.ptr);
+			printf("%s", e->as.var.ptr);
 			break;
 		}
 		case ABS: {
-			printf("%s", e->name.ptr);
+			printf("\\");
 			printf("%s.", e->as.abs.param.ptr);
 			print_expr(e->as.abs.body);
 			break;
@@ -56,8 +56,6 @@ void free_expr(Expr * e) {
 		default: UNREACHABLE();
 
 	}
-	free(e->name.ptr);
-	e->name.ptr = nullptr;
 	free(e);
 }
 
@@ -78,7 +76,6 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 		auto const body = _ast(size, tokens, &i, true);
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
-			.name = copy_str(&tok.name),
 			.type = ABS,
 			.as.abs = (Abstraction) { .param = param, .body = body },
 		};
@@ -88,7 +85,6 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
 			.type = VAR,
-			.name = copy_str(&tok.name),
 			.as.var = copy_str(&tok.name),
 		};
 		++i;
@@ -113,7 +109,6 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 		auto const rhs = _ast(size, tokens, &i, false);
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
-			.name = {},
 			.type = APP,
 			.as.app = (Application) { .lhs = lhs, .rhs = rhs },
 		};
@@ -176,9 +171,7 @@ void _shadow(Expr * e, vec name_pairs) {
 	case VAR: {
 		auto const np = get_matching_mask(&e->as.var, &name_pairs);
 		if (np) {
-			free(e->name.ptr);
 			free(e->as.var.ptr);
-			e->name = copy_str(&np->new);
 			e->as.var = copy_str(&np->new);
 		}
 		break;

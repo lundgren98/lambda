@@ -14,7 +14,6 @@ typedef struct { str param; Expr * body; } Abstraction;
 typedef struct { Expr * lhs; Expr * rhs; } Application;
 
 struct Expr {
-	str name;
 	Expr_type type;
 	union {
 		str var;
