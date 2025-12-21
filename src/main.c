@@ -5,36 +5,44 @@
 #include <stdlib.h>
 #include <string.h>
 
-Expr * beta_reduce_once(Expr * e, str param, Expr * substitution, bool reduce) {
+Expr * beta_reduce(Expr ** expr, str param, Expr * substitution, bool reduce) {
+	auto const e = *expr;
 	switch (e->type) {
 	case ABS: {
-		if (reduce && substitution) {
-			auto const new = beta_reduce_once(e->as.abs.body, e->as.abs.param, substitution, false);
-			free(e->as.abs.param.ptr);
-			free(e);
-			e = new;
+		if (reduce) {
+			auto const new = beta_reduce(&e->as.abs.body, e->as.abs.param, substitution, false);
+			// free(e->as.abs.param.ptr);
+			// free(e);
+			print_expr(e);
+			printf(" ");
+			print_expr(substitution);
+			printf(" => ");
+			print_expr(new);
+			printf("\n");
+			return new;
 		} else {
-			beta_reduce_once(e->as.abs.body, param, substitution, reduce);
+			beta_reduce(&e->as.abs.body, param, substitution, reduce);
 		}
 		break;
 	}
 	case VAR: {
 		if (substitution && e->as.var.len == param.len && !strncmp(e->as.var.ptr, param.ptr, param.len)) {
-			free(e->as.var.ptr);
-			free(e);
+			//free(e->as.var.ptr);
+			//free(e);
 			/* hmmmmm... */
-			e = substitution;
+			return substitution;
 		}
 		break;
 	}
 	case APP: {
-		if (reduce) {
-			auto const new = beta_reduce_once(e->as.app.lhs, param, e->as.app.rhs, reduce);
-			free(e);
-			e = new;
+		auto new_lhs = beta_reduce(&e->as.app.lhs, param, substitution, false);
+		auto const new_rhs = beta_reduce(&e->as.app.rhs, param, substitution, false);
+		if (new_lhs->type == ABS) {
+			auto const new = beta_reduce(&new_lhs, param, new_rhs, true);
+			//if (new != e) free(e);
+			*expr = new;
+			return new;
 		} else {
-			auto const new_lhs = beta_reduce_once(e->as.app.lhs, param, substitution, reduce);
-			auto const new_rhs = beta_reduce_once(e->as.app.rhs, param, substitution, reduce);
 			e->as.app.lhs = new_lhs;
 			e->as.app.rhs = new_rhs;
 		}
@@ -46,14 +54,14 @@ Expr * beta_reduce_once(Expr * e, str param, Expr * substitution, bool reduce) {
 }
 
 int main() {
-	auto ts = lexer("(\\x.(\\x.x) x) y");
+	auto ts = lexer("(\\y.(\\x.x) z) y");
 	print_tokens(ts.len, ts.ptr);
 	auto e = ast(ts.len, ts.ptr);
 	free_tokens(ts);
 	shadow(e);
 	print_expr(e);
 	printf("\n");
-	e = beta_reduce_once(e, (str){}, nullptr, true);
+	e = beta_reduce(&e, (str){}, nullptr, false);
 	print_expr(e);
 	free_expr(e);
 	printf("\n");
