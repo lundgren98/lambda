@@ -76,6 +76,7 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 		auto const body = _ast(size, tokens, &i, true);
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
+			.source_location = tokens[*ii].source_location,
 			.type = ABS,
 			.as.abs = (Abstraction) { .param = param, .body = body },
 		};
@@ -84,6 +85,7 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 	case NAME: {
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
+			.source_location = tokens[*ii].source_location,
 			.type = VAR,
 			.as.var = copy_str(&tok.name),
 		};
@@ -109,6 +111,7 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 		auto const rhs = _ast(size, tokens, &i, false);
 		expr = calloc(1, sizeof(Expr));
 		*expr = (Expr) {
+			.source_location = expr->source_location,
 			.type = APP,
 			.as.app = (Application) { .lhs = lhs, .rhs = rhs },
 		};

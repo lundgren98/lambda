@@ -52,24 +52,28 @@ vec lexer(char const * s) {
 	for (size_t i = 0; s[i] != '\0'; ++i) switch (s[i]) {
 		case '\\': {
 			push(&tokens, &(Token){
+				.source_location = i,
 				.type = BACKSLASH,
 				.name = to_str(&s[i], 1)
 			});
 	        } break;
 		case '.': {
 			push(&tokens, &(Token){
+				.source_location = i,
 				.type = DOT,
 				.name = to_str(&s[i], 1)
 			});
 	        } break;
 		case '(': {
 			push(&tokens, &(Token){
+				.source_location = i,
 				.type = LPAREN,
 				.name = to_str(&s[i], 1)
 			});
 	        } break;
 		case ')': {
 			push(&tokens, &(Token){
+				.source_location = i,
 				.type = RPAREN,
 				.name = to_str(&s[i], 1)
 			});
@@ -87,6 +91,7 @@ vec lexer(char const * s) {
 			; ++len) {};
 			//if (s[i+len] != '\0') {
 				push(&tokens, &(Token){
+					.source_location = i,
 					.type = SPACE,
 					.name = to_str(&s[i], len)
 				});
@@ -103,6 +108,7 @@ vec lexer(char const * s) {
 			size_t len = 1;
 			while (c_is_legal(s[i+len])) ++len;
 			push(&tokens, &(Token){
+				.source_location = i,
 				.type = NAME,
 				.name = to_str(&s[i], len)
 			});

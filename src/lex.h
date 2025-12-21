@@ -12,6 +12,7 @@ typedef enum {
 } Token_type;
 
 typedef struct {
+	size_t source_location;
 	Token_type type;
 	str name;
 } Token;
