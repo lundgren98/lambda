@@ -39,4 +39,6 @@ str concat_str(str const * s0, str const * s1);
 
 [[nodiscard("allocation")]]
 str to_str(char const * const s, size_t len);
+
+bool is_eq_str(str s0, str s1);
 #endif

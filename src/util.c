@@ -57,3 +57,7 @@ str to_str(char const * const s, size_t len) {
 	memcpy(ret.ptr, s, len);
 	return ret;
 }
+
+bool is_eq_str(str s0, str s1) {
+	return s0.len == s1.len && !strcmp(s0.ptr, s1.ptr);
+}

@@ -147,74 +147,137 @@ Expr * ast(size_t const size, Token const tokens[size]) {
 	return _ast(size, tokens, &i, true);
 }
 
-struct name_mask {
-	/* how many times the orig name has occured at this depth */
-	size_t occur;
-	str orig;
-	str new;
+/* \x.\x.x
+ *       ^ expr.type == VAR
+ *     ^ expr.type == ABS expr.as.abs.param
+ *       ^ if vars.has_key(x) vars.push(x)
+ *     ^ vars.has_key(x)
+ *
+ *
+ * (\x1.(\x0.x0 \y.y))
+ * abs {
+ * 	param = x0
+ * 	body = abs {
+ * 	          param = x1
+ * 	          body = Var {
+ * 	          	name = x1
+ * 	          }
+ * 	       }
+ * }
+ * 
+ *
+ *
+ * x -> if has_key push
+ * \x.e -> shadows(e); has_key(x)
+ * (e0 e1) -> shadows(e0) shadows(e1)
+ *
+ *
+ *  0   1  
+ * \x0.(\x1.x1) x0
+ * ^ if (NOT vars.has_key(x)) vars[x] = 0;
+ *     ^ if vars.has_key(x) vars[x] += 1;
+ * */
+struct key_val_pair {
+	str key;
+	size_t val;
 };
 
-/* Returns nullptr if there was no match */
-struct name_mask * get_matching_mask(str const * const s, vec const * const name_pairs) {
-	auto eq = false;
-	struct name_mask * np = nullptr;
-	for (size_t i = name_pairs->len; i > 0; --i) {
-		np = get(name_pairs, i - 1);
-		eq = np->orig.len == s->len &&
-			!strncmp(np->orig.ptr, s->ptr, s->len);
-		if (eq) return np;
+bool has_key(vec * hashmap, str key) {
+	auto retval = false;
+	for (size_t i = 0; i < hashmap->len; ++i) {
+		auto const kvp = (struct key_val_pair *) get(hashmap, i);
+		if (is_eq_str(key, kvp->key)) {
+			retval = true;
+			break;
+		}
 	}
-	return nullptr;
+	return retval;
 }
 
-constexpr size_t SHADOW_MAX = 999;
-constexpr size_t SHADOW_LEN = 3;
-void _shadow(Expr * e, vec name_pairs) {
-	switch (e->type) {
-	case ABS: {
-		auto const param_name = e->as.abs.param;
-		auto const np = get_matching_mask(&param_name, &name_pairs);
-		auto const occur = (np) ? np->occur + 1 : 0;
-		assert(e->source_location <= SHADOW_MAX);
-		e->as.abs.param.len += SHADOW_LEN;
-		e->as.abs.param.ptr = malloc(e->as.abs.param.len + 1);
-		snprintf(e->as.abs.param.ptr,
-			 e->as.abs.param.len + 1,
-			 "%s%.3zu", /* %s%.SHADOW_LENzu */
-			 param_name.ptr,
-			 e->source_location);
-		push(&name_pairs, &(struct name_mask){
-			.occur = e->source_location,
-			.orig = param_name,
-			.new = e->as.abs.param
-		}); // worry about performance later, not now...
-		_shadow(e->as.abs.body, name_pairs); // copy for all I care
-		free(param_name.ptr);
-		break;
-	}
-	case VAR: {
-		auto const np = get_matching_mask(&e->as.var, &name_pairs);
-		if (np) {
-			free(e->as.var.ptr);
-			e->as.var = copy_str(&np->new);
+/* WARNING: DOES NOT CHECK IF ITEM EXISTS. USE has_key BEFORE THIS */
+size_t get_val(vec * hashmap, str key) {
+	size_t retval = 0;
+	for (size_t i = 0; i < hashmap->len; ++i) {
+		auto const kvp = (struct key_val_pair *) get(hashmap, i);
+		if (is_eq_str(key, kvp->key)) {
+			retval = kvp->val;
+			break;
 		}
-		break;
 	}
-	case APP: {
-		_shadow(e->as.app.lhs, name_pairs);
-		_shadow(e->as.app.rhs, name_pairs);
-		break;
+	return retval;
+}
+
+/* WARNING: DOES NOT CHECK IF ITEM EXISTS. USE has_key BEFORE THIS */
+void update(vec * hashmap, str key, size_t val) {
+	bool updated = false;
+	for (size_t i = 0; i < hashmap->len; ++i) {
+		auto const kvp = (struct key_val_pair *) get(hashmap, i);
+		if (is_eq_str(key, kvp->key)) {
+			kvp->val = val;
+			updated = true;
+			break;
+		}
 	}
-	default: { UNREACHABLE(); break; }
+}
+
+void insert_kv_pair(vec * hashmap, str key, size_t val) {
+	auto const kvp = (struct key_val_pair) {
+		.key = key,
+		.val = val,
+	};
+	push(hashmap, &kvp);
+}
+
+str append_int_to_str(str s, size_t i) {
+	char buffer[1024] = {};
+	snprintf(buffer, 1024, "%zu", i);
+	auto const len = strlen(buffer);
+	auto const id_as_str = to_str(buffer, len);
+	auto const new_var_name = concat_str(&s, &id_as_str);
+	free(s.ptr);
+	return new_var_name;
+}
+
+// (\x.\x.\x.x) \x.x
+// (\x1.\x.\x.x) \x.x
+//
+// (\x.\x1.\x2.x2) x2
+void _shadow(Expr * e, vec * vars) {
+	if (e->type == VAR) {
+		if (has_key(vars, e->as.var) == true) {
+			auto const id = get_val(vars, e->as.var);
+			if (id > 0) {
+				e->as.var = append_int_to_str(e->as.var, id);
+			}
+		}
+	}
+	if (e->type == ABS) {
+		auto const param = e->as.abs.param;
+		auto const body = e->as.abs.body;
+		size_t id = 0;
+		if (has_key(vars, param)) {
+			id = get_val(vars, param);
+			update(vars, param, id + 1);
+		} else {
+			insert_kv_pair(vars, param, 0);
+		}
+		id = get_val(vars, param);
+		if (id > 0) {
+			e->as.abs.param = append_int_to_str(e->as.abs.param, id);
+		}
+		_shadow(body, vars);
+	}
+	if (e->type == APP) {
+		_shadow(e->as.app.rhs, vars);
+		_shadow(e->as.app.lhs, vars);
 	}
 }
 
 void shadow(Expr * e) {
-	auto name_pairs = (vec){
-		.size_of_elem = sizeof(struct name_mask),
-		.cap = 16,
+	vec vars = {
+		.size_of_elem = sizeof(struct key_val_pair),
+		.cap = 16
 	};
-	name_pairs.ptr = malloc(name_pairs.cap * name_pairs.size_of_elem);
-	_shadow(e, name_pairs);
-	free(name_pairs.ptr);
+	vars.ptr = calloc(vars.cap, vars.size_of_elem);
+	_shadow(e, &vars);
 }

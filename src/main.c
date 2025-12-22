@@ -66,10 +66,12 @@ int main() {
 		free_tokens(ts);
 		print_expr(e);
 		printf("\n");
+		shadow(e);
+		print_expr(e);
+		printf("\n");
 		free_expr(e);
 	}
 	/*
-	shadow(e);
 	print_expr(e);
 	printf("\n");
 	e = beta_reduce(&e, (str){}, nullptr, false);
