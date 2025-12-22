@@ -11,7 +11,7 @@ void free_vec(vec * v, void (* callback)(void *)) {
 	}
 }
 
-void push(vec * v, void * elem) {
+void push(vec * v, void const * elem) {
 	assert(v->cap != 0);
 	if (v->len + 1 > v->cap) {
 		v->cap *= 2;

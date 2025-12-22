@@ -17,7 +17,7 @@ typedef struct {
 
 void free_vec(vec * v, void (* callback)(void *));
 
-void push(vec * v, void * elem);
+void push(vec * v, void const * elem);
 
 void * get(vec const * const v, size_t i);
 

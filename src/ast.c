@@ -68,18 +68,39 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 	Expr * expr = nullptr;
 	switch (tok.type) {
 	case BACKSLASH: {
-		assert(size > i + 3);
-		assert(tokens[i+1].type == NAME);
-		assert(tokens[i+2].type == DOT);
-		auto const param = copy_str(&tokens[i+1].name);
-		i = i+3;
-		auto const body = _ast(size, tokens, &i, true);
-		expr = calloc(1, sizeof(Expr));
-		*expr = (Expr) {
-			.source_location = tokens[*ii].source_location,
-			.type = ABS,
-			.as.abs = (Abstraction) { .param = param, .body = body },
+		vec params = {
+			.size_of_elem = sizeof(str),
+			.cap = 1,
+			.ptr = malloc(sizeof(str))
 		};
+		assert(size > i + 3);
+		++i;
+		for (; tokens[i+1].type == SPACE; i += 2) {
+			assert(size > i + 2);
+			auto const name_token = tokens[i];
+			assert(name_token.type == NAME);
+			printf("\"%s\"\n", name_token.name.ptr);
+			auto const dot_or_space_token = tokens[i+1];
+			assert(tokens[i+1].type == DOT || tokens[i+1].type == SPACE);
+			auto const param = copy_str(&tokens[i].name);
+			push(&params, &param);
+		}
+		assert(tokens[i+1].type == DOT);
+		auto const param = copy_str(&tokens[i].name);
+		push(&params, &param);
+
+		auto body = _ast(size, tokens, &i, true);
+		while (params.len > 0) {
+			auto const param = *(str *) pop(&params);
+			expr = calloc(1, sizeof(Expr));
+			*expr = (Expr) {
+				.source_location = tokens[*ii].source_location,
+				.type = ABS,
+				.as.abs = (Abstraction) { .param = param, .body = body },
+			};
+			body = expr;
+		}
+		free(params.ptr);
 		break;
 	}
 	case NAME: {
