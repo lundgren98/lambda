@@ -235,6 +235,7 @@ str append_int_to_str(str s, size_t i) {
 	auto const id_as_str = to_str(buffer, len);
 	auto const new_var_name = concat_str(&s, &id_as_str);
 	free(s.ptr);
+	free(id_as_str.ptr);
 	return new_var_name;
 }
 
@@ -280,4 +281,5 @@ void shadow(Expr * e) {
 	};
 	vars.ptr = calloc(vars.cap, vars.size_of_elem);
 	_shadow(e, &vars);
+	free(vars.ptr);
 }
