@@ -54,12 +54,20 @@ Expr * beta_reduce(Expr ** expr, str param, Expr * substitution, bool reduce) {
 }
 
 int main() {
-	auto ts = lexer("\\f g x.f (g x)");
-	print_tokens(ts.len, ts.ptr);
-	auto e = ast(ts.len, ts.ptr);
-	free_tokens(ts);
-	print_expr(e);
-	printf("\n");
+	constexpr int MAX_BUF_SZ = 1024;
+	char buf[MAX_BUF_SZ] = {};
+	for (;;) {
+		printf("$> ");
+		fflush(stdout);
+		if (!fgets(buf, MAX_BUF_SZ, stdin)) break;
+		auto ts = lexer(buf);
+		print_tokens(ts.len, ts.ptr);
+		auto e = ast(ts.len, ts.ptr);
+		free_tokens(ts);
+		print_expr(e);
+		printf("\n");
+		free_expr(e);
+	}
 	/*
 	shadow(e);
 	print_expr(e);
@@ -68,5 +76,4 @@ int main() {
 	print_expr(e);
 	printf("\n");
 	*/
-	free_expr(e);
 }
