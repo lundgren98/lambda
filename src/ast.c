@@ -234,7 +234,6 @@ str append_int_to_str(str s, size_t i) {
 	auto const len = strlen(buffer);
 	auto const id_as_str = to_str(buffer, len);
 	auto const new_var_name = concat_str(&s, &id_as_str);
-	free(s.ptr);
 	free(id_as_str.ptr);
 	return new_var_name;
 }
@@ -243,9 +242,7 @@ void _shadow(Expr * e, vec * vars) {
 	if (e->type == VAR) {
 		if (has_key(vars, e->as.var) == true) {
 			auto const id = get_val(vars, e->as.var);
-			if (id > 0) {
-				e->as.var = append_int_to_str(e->as.var, id);
-			}
+			e->as.var = append_int_to_str(e->as.var, id);
 		}
 	}
 	if (e->type == ABS) {
@@ -259,9 +256,11 @@ void _shadow(Expr * e, vec * vars) {
 			insert_kv_pair(vars, param, 0);
 		}
 		id = get_val(vars, param);
+		auto const new_param = append_int_to_str(e->as.abs.param, id);
 		if (id > 0) {
-			e->as.abs.param = append_int_to_str(e->as.abs.param, id);
+			free(e->as.abs.param.ptr);
 		}
+		e->as.abs.param = new_param;
 		_shadow(body, vars);
 	}
 	if (e->type == APP) {
