@@ -239,10 +239,6 @@ str append_int_to_str(str s, size_t i) {
 	return new_var_name;
 }
 
-// (\x.\x.\x.x) \x.x
-// (\x1.\x.\x.x) \x.x
-//
-// (\x.\x1.\x2.x2) x2
 void _shadow(Expr * e, vec * vars) {
 	if (e->type == VAR) {
 		if (has_key(vars, e->as.var) == true) {
