@@ -58,11 +58,15 @@ int main() {
 	print_tokens(ts.len, ts.ptr);
 	auto e = ast(ts.len, ts.ptr);
 	free_tokens(ts);
+	print_expr(e);
+	printf("\n");
+	/*
 	shadow(e);
 	print_expr(e);
 	printf("\n");
 	e = beta_reduce(&e, (str){}, nullptr, false);
 	print_expr(e);
-	free_expr(e);
 	printf("\n");
+	*/
+	free_expr(e);
 }

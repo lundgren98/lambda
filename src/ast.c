@@ -79,7 +79,6 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 			assert(size > i + 2);
 			auto const name_token = tokens[i];
 			assert(name_token.type == NAME);
-			printf("\"%s\"\n", name_token.name.ptr);
 			auto const dot_or_space_token = tokens[i+1];
 			assert(tokens[i+1].type == DOT || tokens[i+1].type == SPACE);
 			auto const param = copy_str(&tokens[i].name);
@@ -89,6 +88,7 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 		auto const param = copy_str(&tokens[i].name);
 		push(&params, &param);
 
+		i += 2;
 		auto body = _ast(size, tokens, &i, true);
 		while (params.len > 0) {
 			auto const param = *(str *) pop(&params);
