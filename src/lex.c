@@ -52,6 +52,11 @@ vec number_as_token(uint64_t num, size_t source_location) {
 	tokens.ptr = calloc(tokens.cap, tokens.size_of_elem);
 	push(&tokens, &(Token){
 		.source_location = source_location,
+		.type = LPAREN,
+		.name = to_str("(", 1)
+	});
+	push(&tokens, &(Token){
+		.source_location = source_location,
 		.type = BACKSLASH,
 		.name = to_str("\\", 1)
 	});
@@ -109,6 +114,11 @@ vec number_as_token(uint64_t num, size_t source_location) {
 			.name = to_str(")", 1)
 		});
 	}
+	push(&tokens, &(Token){
+		.source_location = source_location,
+		.type = RPAREN,
+		.name = to_str(")", 1)
+	});
 	return tokens;
 }
 
