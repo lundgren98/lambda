@@ -6,6 +6,27 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+#define RETURN_PRINT(x) do { printf("%s\n", x); return; } while(0)
+
+void try_represent_as_number(Expr * e) {
+	if (e->type != ABS) RETURN_PRINT("f not abs!");
+	auto const f = e->as.abs.param;
+	auto x_body = e->as.abs.body;
+	if (x_body->type != ABS) RETURN_PRINT("x for abs");
+	auto const x = x_body->as.abs.param;
+	Expr * body = x_body->as.abs.body;
+	uint64_t count = 0;
+	while (body->type == APP) {
+		if (body->as.app.lhs->type != VAR) RETURN_PRINT("lhs not var");
+		if (!is_eq_str(f, body->as.app.lhs->as.var)) RETURN_PRINT("lhs not f");
+		++count;
+		body = body->as.app.rhs;
+	}
+	if (body->type != VAR) RETURN_PRINT("rhs not var");
+	if (!is_eq_str(x, body->as.var)) RETURN_PRINT("rhs not x");
+	printf("Numeric representation: %lu\n", count);
+}
+
 
 Expr * clone_expr(Expr * e) {
 	Expr * new = calloc(1, sizeof(Expr));

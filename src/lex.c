@@ -1,6 +1,8 @@
 #include "lex.h"
 #include "util.h"
+#include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 void free_token(Token * t) {
 	if (t == nullptr) return;
@@ -39,6 +41,74 @@ bool c_is_legal(char c) {
 static inline
 bool c_is_beg_legal(char c) {
 	return (!('0' <= c && c <= '9') && c_is_legal(c));
+}
+
+vec number_as_token(uint64_t num, size_t source_location) {
+	vec tokens = {
+		.size_of_elem = sizeof(Token),
+		.cap = 16,
+	};
+	tokens.ptr = calloc(tokens.cap, tokens.size_of_elem);
+	push(&tokens, &(Token){
+		.source_location = source_location,
+		.type = BACKSLASH,
+		.name = to_str("\\", 1)
+	});
+	push(&tokens, &(Token){
+		.source_location = source_location,
+		.type = NAME,
+		.name = to_str("f", 1)
+	});
+	push(&tokens, &(Token){
+		.source_location = source_location,
+		.type = DOT,
+		.name = to_str(".", 1)
+	});
+	push(&tokens, &(Token){
+		.source_location = source_location,
+		.type = BACKSLASH,
+		.name = to_str("\\", 1)
+	});
+	push(&tokens, &(Token){
+		.source_location = source_location,
+		.type = NAME,
+		.name = to_str("x", 1)
+	});
+	push(&tokens, &(Token){
+		.source_location = source_location,
+		.type = DOT,
+		.name = to_str(".", 1)
+	});
+	for (uint64_t i = 0; i < num; ++i) {
+		push(&tokens, &(Token){
+			.source_location = source_location,
+			.type = LPAREN,
+			.name = to_str("(", 1)
+		});
+		push(&tokens, &(Token){
+			.source_location = source_location,
+			.type = NAME,
+			.name = to_str("f", 1)
+		});
+		push(&tokens, &(Token){
+			.source_location = source_location,
+			.type = SPACE,
+			.name = to_str(" ", 1)
+		});
+	}
+	push(&tokens, &(Token){
+		.source_location = source_location,
+		.type = NAME,
+		.name = to_str("x", 1)
+	});
+	for (uint64_t i = 0; i < num; ++i) {
+		push(&tokens, &(Token){
+			.source_location = source_location,
+			.type = RPAREN,
+			.name = to_str(")", 1)
+		});
+	}
+	return tokens;
 }
 
 [[nodiscard("allocation")]]
@@ -100,6 +170,20 @@ vec lexer(char const * s) {
 	        } break;
 		case '\0': { UNREACHABLE(); } break;
 		default: {
+			if ('0' <= s[i] && s[i] <= '9') {
+				uint64_t acc = 0;
+				auto const ii = i;
+				for (;'0' <= s[i] && s[i] <= '9'; ++i) {
+					acc = acc * 10 + s[i] - '0';
+				}
+				auto const num = number_as_token(acc, ii);
+				for (size_t n = 0; n < num.len; ++n) {
+					Token * t = get(&num, n);
+					push(&tokens, t);
+				}
+				--i;
+				break;
+			}
 			if (!c_is_beg_legal(s[i])) {
 				printf("illegal: %d a.k.a \"%c\"", s[i], s[i]);
 				UNREACHABLE();
