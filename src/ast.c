@@ -7,16 +7,17 @@
 
 void print_expr(Expr const * e) {
 	assert(e != nullptr);
-	printf("(");
 	switch (e->type) {
 		case VAR: {
 			printf("%s", e->as.var.ptr);
 			break;
 		}
 		case ABS: {
+			printf("(");
 			printf("\\");
 			printf("%s.", e->as.abs.param.ptr);
 			print_expr(e->as.abs.body);
+			printf(")");
 			break;
 		}
 		case APP: {
@@ -28,7 +29,6 @@ void print_expr(Expr const * e) {
 		default: UNREACHABLE();
 
 	}
-	printf(")");
 }
 
 void free_expr(Expr * e) {
