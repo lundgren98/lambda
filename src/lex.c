@@ -43,6 +43,7 @@ bool c_is_beg_legal(char c) {
 	return (!('0' <= c && c <= '9') && c_is_legal(c));
 }
 
+[[nodiscard("allocation")]]
 vec number_as_token(uint64_t num, size_t source_location) {
 	vec tokens = {
 		.size_of_elem = sizeof(Token),
@@ -181,6 +182,8 @@ vec lexer(char const * s) {
 					Token * t = get(&num, n);
 					push(&tokens, t);
 				}
+				Token * t = get(&num, 0);
+				free(t);
 				--i;
 				break;
 			}

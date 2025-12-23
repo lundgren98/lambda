@@ -59,8 +59,11 @@ bool beta_reduce_once(Expr * e, str var, Expr * substitute) {
 	case VAR: {
 		change_happened = (is_eq_str(var, e->as.var));
 		if (change_happened) {
+			auto const subby = clone_expr(substitute);
+			free(e->as.var.ptr);
 			// maybe not?
-			*e = *clone_expr(substitute);
+			*e = *subby;
+			free(subby);
 		}
 		break;
 	}
@@ -99,11 +102,11 @@ struct pair eval(Expr * e) {
 		auto const rhs = e->as.app.rhs;
 		if (lhs->type == ABS) {
 			beta_reduce_once(lhs->as.abs.body, lhs->as.abs.param, rhs);
+			free(e);
 			e = lhs->as.abs.body;
 			free(lhs->as.abs.param.ptr);
 			free(lhs);
-			free(rhs->as.abs.param.ptr);
-			free(rhs);
+			free_expr(rhs);
 			change_happened = true;
 		} else {
 			auto const ret_lhs = eval(lhs);

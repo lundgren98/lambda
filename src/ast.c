@@ -182,6 +182,16 @@ struct key_val_pair {
 	size_t val;
 };
 
+void free_hm_elem(void * elem) {
+	str * s = elem;
+	free(s->ptr);
+}
+
+void free_hashmap(vec hm) {
+	free_vec(&hm, free_hm_elem);
+	free(hm.ptr);
+}
+
 bool has_key(vec * hashmap, str key) {
 	auto retval = false;
 	for (size_t i = 0; i < hashmap->len; ++i) {
@@ -235,6 +245,7 @@ str append_int_to_str(str s, size_t i) {
 	auto const id_as_str = to_str(buffer, len);
 	auto const new_var_name = concat_str(&s, &id_as_str);
 	free(id_as_str.ptr);
+	free(s.ptr);
 	return new_var_name;
 }
 
@@ -242,11 +253,12 @@ void _shadow(Expr * e, vec * vars) {
 	if (e->type == VAR) {
 		if (has_key(vars, e->as.var) == true) {
 			auto const id = get_val(vars, e->as.var);
-			e->as.var = append_int_to_str(e->as.var, id);
+			auto const new_var = append_int_to_str(e->as.var, id);
+			e->as.var = new_var;
 		}
 	}
 	if (e->type == ABS) {
-		auto const param = e->as.abs.param;
+		auto const param = copy_str(&e->as.abs.param);
 		auto const body = e->as.abs.body;
 		size_t id = 0;
 		if (has_key(vars, param)) {
@@ -256,10 +268,12 @@ void _shadow(Expr * e, vec * vars) {
 			insert_kv_pair(vars, param, 0);
 		}
 		id = get_val(vars, param);
-		auto const new_param = append_int_to_str(e->as.abs.param, id);
+		// reoccuring parameter has already been stored in vars
+		// so free the underlying
 		if (id > 0) {
-			free(e->as.abs.param.ptr);
+			free(param.ptr);
 		}
+		auto const new_param = append_int_to_str(e->as.abs.param, id);
 		e->as.abs.param = new_param;
 		_shadow(body, vars);
 	}
@@ -276,5 +290,5 @@ void shadow(Expr * e) {
 	};
 	vars.ptr = calloc(vars.cap, vars.size_of_elem);
 	_shadow(e, &vars);
-	free(vars.ptr);
+	free_hashmap(vars);
 }
