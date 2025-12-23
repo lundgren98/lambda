@@ -2,10 +2,34 @@
 #include "lex.h"
 #include "ast.h"
 #include <assert.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
 
 
+Expr * clone_expr(Expr * e) {
+	Expr * new = calloc(1, sizeof(Expr));
+	new->type = e->type;
+	new->source_location = e->source_location;
+	switch (e->type) {
+	case VAR: {
+		new->as.var = copy_str(&e->as.var);
+		break;
+	}
+	case ABS: {
+		new->as.abs.param = copy_str(&e->as.abs.param);
+		new->as.abs.body = clone_expr(e->as.abs.body);
+		break;
+	}
+	case APP: {
+		new->as.app.lhs = clone_expr(e->as.app.lhs);
+		new->as.app.rhs = clone_expr(e->as.app.rhs);
+		break;
+	};
+	default: UNREACHABLE();
+	}
+	return new;
+}
 
 
 bool beta_reduce_once(Expr * e, str var, Expr * substitute) {
@@ -15,7 +39,7 @@ bool beta_reduce_once(Expr * e, str var, Expr * substitute) {
 		change_happened = (is_eq_str(var, e->as.var));
 		if (change_happened) {
 			// maybe not?
-			*e = *substitute;
+			*e = *clone_expr(substitute);
 		}
 		break;
 	}
@@ -57,6 +81,8 @@ struct pair eval(Expr * e) {
 			e = lhs->as.abs.body;
 			free(lhs->as.abs.param.ptr);
 			free(lhs);
+			free(rhs->as.abs.param.ptr);
+			free(rhs);
 			change_happened = true;
 		} else {
 			auto const ret_lhs = eval(lhs);
@@ -87,20 +113,25 @@ int main() {
 		auto e = ast(ts.len, ts.ptr);
 		free_tokens(ts);
 		shadow(e);
-		printf("shadow: ");
-		print_expr(e);
-		printf("\n");
-		printf("reduce:\n");
 
-		size_t max_cycles = 10;
+		size_t max_cycles = 100;
 		for (size_t cycles = 0;; ++cycles) {
 			auto const ret = eval(e);
 			e = ret.e;
-			if (cycles > 0 && (!ret.has_changed || cycles >= max_cycles)) break;
-			shadow(e);
-			printf("%zu: ", cycles);
-			print_expr(e);
-			printf("\n");
+			if (cycles > 0 && !ret.has_changed) {
+				print_expr(e);
+				printf("\n");
+				try_represent_as_number(e);
+				break;
+			};
+			//printf("%.2zu: ", cycles);
+			if (cycles >= max_cycles) {
+				printf("...\n");
+				break;
+			}
+			//shadow(e);
+			//print_expr(e);
+			//printf("\n");
 		}
 		free_expr(e);
 	}
