@@ -13,17 +13,19 @@ void print_expr(Expr const * e) {
 			break;
 		}
 		case ABS: {
-			printf("(");
 			printf("\\");
 			printf("%s.", e->as.abs.param.ptr);
 			print_expr(e->as.abs.body);
-			printf(")");
 			break;
 		}
 		case APP: {
+			if (e->as.app.lhs->type == ABS) printf("(");
 			print_expr(e->as.app.lhs);
+			if (e->as.app.lhs->type == ABS) printf(")");
 			printf(" ");
+			if (e->as.app.rhs->type != VAR) printf("(");
 			print_expr(e->as.app.rhs);
+			if (e->as.app.rhs->type != VAR) printf(")");
 			break;
 		}
 		default: UNREACHABLE();
@@ -238,48 +240,56 @@ void insert_kv_pair(vec * hashmap, str key, size_t val) {
 	push(hashmap, &kvp);
 }
 
-str append_int_to_str(str s, size_t i) {
-	char buffer[1024] = {};
-	snprintf(buffer, 1024, "%zu", i);
+str create_new_var_name(str s, size_t i) {
+	auto const numoflet = 'z' - 'a';
+	char buffer[5] = {};
+	buffer[0] =  (i % numoflet) + 'a' - 1;
+	buffer[1] = ((i / (1 * numoflet)) % numoflet);
+	buffer[2] = ((i / (2 * numoflet)) % numoflet);
+	buffer[3] = ((i / (3 * numoflet)) % numoflet);
+	for (size_t j = 1; j < 4; ++j) {
+		buffer[j] += buffer[j] ? 'a' - 1 : 0;
+	}
 	auto const len = strlen(buffer);
-	auto const id_as_str = to_str(buffer, len);
-	auto const new_var_name = concat_str(&s, &id_as_str);
-	free(id_as_str.ptr);
+	auto const new_name = to_str(buffer, len);
 	free(s.ptr);
-	return new_var_name;
+	return new_name;
 }
 
-void _shadow(Expr * e, vec * vars) {
+void _shadow(Expr * e, vec * vars, size_t * count) {
 	if (e->type == VAR) {
 		if (has_key(vars, e->as.var) == true) {
 			auto const id = get_val(vars, e->as.var);
-			auto const new_var = append_int_to_str(e->as.var, id);
+			auto const new_var = create_new_var_name(e->as.var, id);
+			e->as.var = new_var;
+		} else {
+			++*count;
+			auto const new_var = create_new_var_name(e->as.var, *count);
 			e->as.var = new_var;
 		}
 	}
 	if (e->type == ABS) {
 		auto const param = copy_str(&e->as.abs.param);
 		auto const body = e->as.abs.body;
+		++*count;
 		size_t id = 0;
 		if (has_key(vars, param)) {
 			id = get_val(vars, param);
-			update(vars, param, id + 1);
-		} else {
-			insert_kv_pair(vars, param, 0);
-		}
-		id = get_val(vars, param);
+			update(vars, param, *count);
 		// reoccuring parameter has already been stored in vars
 		// so free the underlying
-		if (id > 0) {
 			free(param.ptr);
+		} else {
+			insert_kv_pair(vars, param, *count);
+			id = get_val(vars, param);
 		}
-		auto const new_param = append_int_to_str(e->as.abs.param, id);
+		auto const new_param = create_new_var_name(e->as.abs.param, *count);
 		e->as.abs.param = new_param;
-		_shadow(body, vars);
+		_shadow(body, vars, count);
 	}
 	if (e->type == APP) {
-		_shadow(e->as.app.rhs, vars);
-		_shadow(e->as.app.lhs, vars);
+		_shadow(e->as.app.rhs, vars, count);
+		_shadow(e->as.app.lhs, vars, count);
 	}
 }
 
@@ -289,6 +299,7 @@ void shadow(Expr * e) {
 		.cap = 16
 	};
 	vars.ptr = calloc(vars.cap, vars.size_of_elem);
-	_shadow(e, &vars);
+	size_t count = 0;
+	_shadow(e, &vars, &count);
 	free_hashmap(vars);
 }

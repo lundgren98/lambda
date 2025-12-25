@@ -140,6 +140,8 @@ int main() {
 
 		size_t max_cycles = 100;
 		for (size_t cycles = 0;; ++cycles) {
+			print_expr(e);
+			printf("\n");
 			auto const ret = eval(e);
 			e = ret.e;
 			if (cycles > 0 && !ret.has_changed) {
@@ -148,14 +150,15 @@ int main() {
 				try_represent_as_number(e);
 				break;
 			};
-			//printf("%.2zu: ", cycles);
+			printf("%.2zu: ", cycles);
 			if (cycles >= max_cycles) {
 				printf("...\n");
 				break;
 			}
-			//shadow(e);
-			//print_expr(e);
-			//printf("\n");
+			print_expr(e);
+			printf("\n");
+			printf("%.2zu: ", cycles);
+			shadow(e);
 		}
 		free_expr(e);
 	}
