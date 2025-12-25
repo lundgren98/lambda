@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <assert.h>
 #include <stdlib.h>
@@ -5,8 +6,32 @@
 #include "ast.h"
 #include "util.h"
 
+#define DEBUG false
+#define RETURN_PRINT(val, x) do { if (DEBUG) printf("%s\n", x); return val; } while(0)
+
+bool try_represent_as_number(Expr const * e) {
+	if (e->type != ABS) RETURN_PRINT(false, "f not abs!");
+	auto const f = e->as.abs.param;
+	auto x_body = e->as.abs.body;
+	if (x_body->type != ABS) RETURN_PRINT(false, "x for abs");
+	auto const x = x_body->as.abs.param;
+	Expr * body = x_body->as.abs.body;
+	uint64_t count = 0;
+	while (body->type == APP) {
+		if (body->as.app.lhs->type != VAR) RETURN_PRINT(false, "lhs not var");
+		if (!is_eq_str(f, body->as.app.lhs->as.var)) RETURN_PRINT(false, "lhs not f");
+		++count;
+		body = body->as.app.rhs;
+	}
+	if (body->type != VAR) RETURN_PRINT(false, "rhs not var");
+	if (!is_eq_str(x, body->as.var)) RETURN_PRINT(false, "rhs not x");
+	printf("%lu", count);
+	return true;
+}
+
 void print_expr(Expr const * e) {
 	assert(e != nullptr);
+	if (try_represent_as_number(e)) return;
 	switch (e->type) {
 		case VAR: {
 			printf("%s", e->as.var.ptr);
@@ -31,6 +56,31 @@ void print_expr(Expr const * e) {
 		default: UNREACHABLE();
 
 	}
+}
+
+[[nodiscard("allocation")]]
+Expr * clone_expr(Expr * e) {
+	Expr * new = calloc(1, sizeof(Expr));
+	new->type = e->type;
+	new->source_location = e->source_location;
+	switch (e->type) {
+	case VAR: {
+		new->as.var = copy_str(&e->as.var);
+		break;
+	}
+	case ABS: {
+		new->as.abs.param = copy_str(&e->as.abs.param);
+		new->as.abs.body = clone_expr(e->as.abs.body);
+		break;
+	}
+	case APP: {
+		new->as.app.lhs = clone_expr(e->as.app.lhs);
+		new->as.app.rhs = clone_expr(e->as.app.rhs);
+		break;
+	};
+	default: UNREACHABLE();
+	}
+	return new;
 }
 
 void free_expr(Expr * e) {

@@ -2,56 +2,8 @@
 #include "lex.h"
 #include "ast.h"
 #include <assert.h>
-#include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
-
-#define RETURN_PRINT(x) do { printf("%s\n", x); return; } while(0)
-
-void try_represent_as_number(Expr * e) {
-	if (e->type != ABS) RETURN_PRINT("f not abs!");
-	auto const f = e->as.abs.param;
-	auto x_body = e->as.abs.body;
-	if (x_body->type != ABS) RETURN_PRINT("x for abs");
-	auto const x = x_body->as.abs.param;
-	Expr * body = x_body->as.abs.body;
-	uint64_t count = 0;
-	while (body->type == APP) {
-		if (body->as.app.lhs->type != VAR) RETURN_PRINT("lhs not var");
-		if (!is_eq_str(f, body->as.app.lhs->as.var)) RETURN_PRINT("lhs not f");
-		++count;
-		body = body->as.app.rhs;
-	}
-	if (body->type != VAR) RETURN_PRINT("rhs not var");
-	if (!is_eq_str(x, body->as.var)) RETURN_PRINT("rhs not x");
-	printf("Numeric representation: %lu\n", count);
-}
-
-
-Expr * clone_expr(Expr * e) {
-	Expr * new = calloc(1, sizeof(Expr));
-	new->type = e->type;
-	new->source_location = e->source_location;
-	switch (e->type) {
-	case VAR: {
-		new->as.var = copy_str(&e->as.var);
-		break;
-	}
-	case ABS: {
-		new->as.abs.param = copy_str(&e->as.abs.param);
-		new->as.abs.body = clone_expr(e->as.abs.body);
-		break;
-	}
-	case APP: {
-		new->as.app.lhs = clone_expr(e->as.app.lhs);
-		new->as.app.rhs = clone_expr(e->as.app.rhs);
-		break;
-	};
-	default: UNREACHABLE();
-	}
-	return new;
-}
-
 
 bool beta_reduce_once(Expr * e, str var, Expr * substitute) {
 	auto change_happened = false;
@@ -140,24 +92,23 @@ int main() {
 
 		size_t max_cycles = 100;
 		for (size_t cycles = 0;; ++cycles) {
-			print_expr(e);
-			printf("\n");
+			//print_expr(e);
+			//printf("\n");
 			auto const ret = eval(e);
 			e = ret.e;
 			if (cycles > 0 && !ret.has_changed) {
 				print_expr(e);
 				printf("\n");
-				try_represent_as_number(e);
 				break;
 			};
-			printf("%.2zu: ", cycles);
+			//printf("%.2zu: ", cycles);
 			if (cycles >= max_cycles) {
 				printf("...\n");
 				break;
 			}
-			print_expr(e);
-			printf("\n");
-			printf("%.2zu: ", cycles);
+			//print_expr(e);
+			//printf("\n");
+			//printf("%.2zu: ", cycles);
 			shadow(e);
 		}
 		free_expr(e);

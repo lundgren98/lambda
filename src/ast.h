@@ -26,6 +26,8 @@ struct Expr {
 void print_expr(Expr const * e);
 void free_expr(Expr * e);
 [[nodiscard("allocation")]]
+Expr * clone_expr(Expr * e);
+[[nodiscard("allocation")]]
 Expr * ast(size_t const size, Token const tokens[size]);
 void shadow(Expr * e);
 
