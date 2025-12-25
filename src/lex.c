@@ -1,5 +1,6 @@
 #include "lex.h"
 #include "util.h"
+#include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -124,13 +125,13 @@ vec number_as_token(uint64_t num, size_t source_location) {
 
 [[nodiscard("allocation")]]
 /* vec of Tokens! */
-vec lexer(char const * s) {
+vec lexer(char const * s, size_t size) {
 	vec tokens = {
 		.size_of_elem = sizeof(Token),
 		.cap = 16,
 	};
 	tokens.ptr = calloc(tokens.cap, tokens.size_of_elem);
-	for (size_t i = 0; s[i] != '\0'; ++i) switch (s[i]) {
+	for (size_t i = 0; i < size && s[i] != '\0'; ++i) switch (s[i]) {
 		case '\\': {
 			push(&tokens, &(Token){
 				.source_location = i,

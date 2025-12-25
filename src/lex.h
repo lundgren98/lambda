@@ -19,7 +19,7 @@ typedef struct {
 
 [[nodiscard("allocation")]]
 /* vec of Tokens! */
-vec lexer(char const * s);
+vec lexer(char const * s, size_t size);
 void print_tokens(size_t len, Token tokens[len]);
 void free_tokens(vec);
 

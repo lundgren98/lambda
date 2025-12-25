@@ -4,6 +4,11 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+#define ERROR -1
 
 bool beta_reduce_once(Expr * e, str var, Expr * substitute) {
 	auto change_happened = false;
@@ -77,40 +82,54 @@ struct pair eval(Expr * e) {
 	};
 }
 
-int main() {
-	constexpr int MAX_BUF_SZ = 1024;
-	char buf[MAX_BUF_SZ] = {};
-	for (;;) {
-		printf("$> ");
-		fflush(stdout);
-		if (!fgets(buf, MAX_BUF_SZ, stdin)) break;
-
-		auto ts = lexer(buf);
-		auto e = ast(ts.len, ts.ptr);
-		free_tokens(ts);
-		shadow(e);
-
-		size_t max_cycles = 100;
-		for (size_t cycles = 0;; ++cycles) {
-			//print_expr(e);
-			//printf("\n");
-			auto const ret = eval(e);
-			e = ret.e;
-			if (cycles > 0 && !ret.has_changed) {
-				print_expr(e);
-				printf("\n");
-				break;
-			};
-			//printf("%.2zu: ", cycles);
-			if (cycles >= max_cycles) {
-				printf("...\n");
-				break;
-			}
-			//print_expr(e);
-			//printf("\n");
-			//printf("%.2zu: ", cycles);
-			shadow(e);
-		}
-		free_expr(e);
+int main(int argc, char * argv[]) {
+	if (argc < 2) {
+		fprintf(stderr, "Usage: %s <file>\n", argv[0]);
+		return EXIT_FAILURE;
 	}
+	auto const fd = open(argv[1], O_RDONLY);
+	if (fd == ERROR) {
+		perror("open");
+		return EXIT_FAILURE;
+	}
+	struct stat file_info = {};
+	if (fstat(fd, &file_info) == ERROR) {
+		perror("fstat");
+		close(fd);
+		return EXIT_FAILURE;
+	}
+	char * const file_contents = malloc(file_info.st_size + 1);
+	file_contents[file_info.st_size] = '\0';
+	auto const bytes_read = read(fd, file_contents, file_info.st_size);
+	assert (bytes_read == file_info.st_size);
+	printf("Successfully read %ld bytes\n", bytes_read);
+	close(fd);
+	auto ts = lexer(file_contents, bytes_read);
+	free(file_contents);
+	auto e = ast(ts.len, ts.ptr);
+	free_tokens(ts);
+	shadow(e);
+
+	size_t max_cycles = 100;
+	for (size_t cycles = 0;; ++cycles) {
+		//print_expr(e);
+		//printf("\n");
+		auto const ret = eval(e);
+		e = ret.e;
+		if (cycles > 0 && !ret.has_changed) {
+			print_expr(e);
+			printf("\n");
+			break;
+		};
+		//printf("%.2zu: ", cycles);
+		if (cycles >= max_cycles) {
+			printf("...\n");
+			break;
+		}
+		//print_expr(e);
+		//printf("\n");
+		//printf("%.2zu: ", cycles);
+		shadow(e);
+	}
+	free_expr(e);
 }

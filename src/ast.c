@@ -9,6 +9,26 @@
 #define DEBUG false
 #define RETURN_PRINT(val, x) do { if (DEBUG) printf("%s\n", x); return val; } while(0)
 
+bool try_represent_as_pair(Expr const * e) {
+	if (e->type != ABS) RETURN_PRINT(false, "p not abs!");
+	auto const pair_param = e->as.abs.param;
+	auto pair_body = e->as.abs.body;
+	if (pair_body->type != APP) RETURN_PRINT(false, "p-body not app");
+	auto const pair = pair_body->as.app.lhs;
+	if (pair->type != APP) RETURN_PRINT(false, "p-body lhs not app");
+	auto const pair_identifier = pair->as.app.lhs;
+	if (pair_identifier->type != VAR) RETURN_PRINT(false, "p-body func not var");
+	if (!is_eq_str(pair_identifier->as.var, pair_param)) RETURN_PRINT(false, "p-body func not p");
+	auto const head = pair->as.app.rhs;
+	auto const tail = pair_body->as.app.rhs;
+	printf("[");
+	print_expr(head);
+	printf(", ");
+	print_expr(tail);
+	printf("]");
+	return true;
+}
+
 bool try_represent_as_number(Expr const * e) {
 	if (e->type != ABS) RETURN_PRINT(false, "f not abs!");
 	auto const f = e->as.abs.param;
@@ -32,6 +52,7 @@ bool try_represent_as_number(Expr const * e) {
 void print_expr(Expr const * e) {
 	assert(e != nullptr);
 	if (try_represent_as_number(e)) return;
+	if (try_represent_as_pair(e)) return;
 	switch (e->type) {
 		case VAR: {
 			printf("%s", e->as.var.ptr);
