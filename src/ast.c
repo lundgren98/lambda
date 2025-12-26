@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ast.h"
+#include "lex.h"
 #include "util.h"
 
 #define DEBUG false
@@ -162,6 +163,7 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 		push(&params, &param);
 
 		i += 2;
+		while (tokens[i].type == SPACE) ++i;
 		auto body = _ast(size, tokens, &i, true);
 		while (params.len > 0) {
 			auto const param = *(str *) pop(&params);
@@ -189,17 +191,22 @@ Expr * _ast(size_t const size, Token const tokens[size], size_t * const ii, bool
 	case LPAREN: {
 		assert(size > i + 2);
 		++i;
+		while (tokens[i].type == SPACE) ++i;
 		expr = _ast(size, tokens, &i, true);
+		while (tokens[i].type == SPACE) ++i;
 		assert(tokens[i].type == RPAREN);
 		++i;
 		break;
 	}
 	case SPACE:
 	case DOT:
-	default: UNREACHABLE(); // WILL LEAK
+	default: {
+			 printf("%d\n", tok.type);
+			 UNREACHABLE();
+		 }; // WILL LEAK
 	}
 	assert(*ii != i);
-	while (right_assosiative && i+1 < size && tokens[i].type == SPACE) {
+	while (right_assosiative && i+1 < size && tokens[i].type == SPACE && tokens[i+1].type != RPAREN) {
 		++i;
 		auto const lhs = expr;
 		auto const rhs = _ast(size, tokens, &i, false);
